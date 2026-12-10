@@ -1,6 +1,9 @@
 @echo off
 setlocal
 cd /d "%~dp0"
+chcp 65001 >nul
+set "PYTHONUTF8=1"
+set "PYTHONIOENCODING=utf-8:replace"
 title Vista Zenit - Verificacion
 if not exist ".venv\Scripts\python.exe" goto sin_instalar
 echo Verificando la instalacion con un ortomosaico de prueba...
