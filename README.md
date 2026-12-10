@@ -158,7 +158,8 @@ Por cada lote necesitás **tres archivos**:
 Lo más importante es el polígono: adentro tiene que haber un punto en **cada** planta. Si
 dentro del polígono falta marcar plantas, el modelo aprende que esas plantas "no son plantas".
 Es mejor un polígono más chico y completo que uno grande con huecos. Afuera del polígono
-no hace falta marcar nada.
+no hace falta marcar nada. El polígono puede tener cualquier forma, por ejemplo una franja
+inclinada que siga los surcos.
 
 Recomendaciones:
 

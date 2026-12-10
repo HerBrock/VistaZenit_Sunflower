@@ -14,6 +14,7 @@ from pathlib import Path
 
 import numpy as np
 import rasterio
+from rasterio.features import geometry_mask
 from PIL import Image
 from scipy import ndimage
 from shapely.geometry import box
@@ -91,6 +92,7 @@ def preparar_dataset(
     bandas=(1, 2, 3),
     prefijo: str = "",
     log=print,
+    min_dentro: float = 0.4,
 ) -> dict:
     out = Path(salida)
     cocos = {}
@@ -140,12 +142,22 @@ def preparar_dataset(
         for t in tiles:
             x0, y0 = ds.transform * (t.col_off, t.row_off)
             x1, y1 = ds.transform * (t.col_off + tile, t.row_off + tile)
-            # Solo tiles completamente dentro del area etiquetada: fuera de ella no sabemos
-            # si "no hay punto" significa "no hay planta".
-            if not geom_p.contains(box(min(x0, x1), min(y0, y1), max(x0, x1), max(y0, y1))):
+            caja = box(min(x0, x1), min(y0, y1), max(x0, x1), max(y0, y1))
+            if not geom_p.intersects(caja):
+                continue
+            completo = geom_p.contains(caja)
+            if not completo and geom.intersection(caja).area / caja.area < min_dentro:
                 continue
             img, mask = leer_tile_rgb(ds, t, bandas, escalado)
-            if mask.mean() < 0.99:
+            if completo:
+                dentro = np.ones_like(mask)
+            else:
+                # Fuera del poligono no sabemos si "no hay punto" significa "no hay planta":
+                # esa parte del bloque se pinta de negro para que el modelo no aprenda de ella.
+                dentro = geometry_mask([geom], out_shape=mask.shape, invert=True,
+                                       transform=ds.window_transform(t.window))
+                img[~dentro] = 0
+            if (mask & dentro).sum() < 0.95 * dentro.sum():
                 continue
             m = (cols >= t.col_off) & (cols < t.col_off + tile) & (rows >= t.row_off) & (rows < t.row_off + tile)
             pts = np.c_[cols[m] - t.col_off, rows[m] - t.row_off]

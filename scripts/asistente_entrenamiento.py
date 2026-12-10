@@ -6,6 +6,7 @@
 4. Deja el modelo nuevo en modelos/ (el anterior pasa a modelos/anteriores/), listo para 3_DETECTAR.bat.
 """
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -21,6 +22,7 @@ ENTRENOS = RAIZ / "modelos_entrenamiento"
 MODELOS = RAIZ / "modelos"
 EN_CURSO = ENTRENOS / "EN_CURSO.txt"
 MIN_TILES = 30
+PLANTAS_RECOMENDADAS = 5000
 
 
 def preguntar_archivo(texto: str, extensiones: tuple[str, ...], opcional=False) -> Path | None:
@@ -92,7 +94,7 @@ def agregar_lotes():
         print("\nPreparando los datos de este lote (puede tardar unos minutos)...")
         try:
             st = preparar_dataset(str(tif), str(pts), str(area), str(DATOS), refinar=True,
-                                  log=lambda m: None)
+                                  solape=64, log=lambda m: None)
         except Exception as e:  # mensaje entendible para el usuario
             print(f"\nNO SE PUDO USAR ESTE LOTE: {e}")
             print("Revise que las tres capas sean del mismo lote y esten georreferenciadas.")
@@ -119,7 +121,8 @@ def entrenar(salida: Path, reanudar: Path | None) -> bool:
             cmd += ["--reanudar", str(reanudar)]
         sin_memoria = False
         with open(log_path, "a", encoding="utf-8") as log:
-            proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+            env = dict(os.environ, PYTHONUTF8="1", PYTHONIOENCODING="utf-8:replace")
+            proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=env,
                                     text=True, encoding="utf-8", errors="replace", bufsize=1)
             for linea in proc.stdout:
                 sys.stdout.write(linea)
@@ -181,6 +184,14 @@ def main():
     if r["valid"][0] == 0:
         print("\nNo hay bloques de validacion. Agregue un poligono mas grande.")
         return
+
+    plantas = r["train"][1] + r["valid"][1] + r["test"][1]
+    if plantas < PLANTAS_RECOMENDADAS:
+        print(f"\nATENCION: hay {plantas} plantas marcadas. Se recomiendan al menos {PLANTAS_RECOMENDADAS}.")
+        print("Con pocas plantas el modelo puede entrenarse, pero va a acertar menos.")
+        print("Conviene agregar mas lotes o poligonos mas grandes.")
+        if not si_no("¿Quiere entrenar igual con estos datos?"):
+            return
 
     print("\nEl entrenamiento puede tardar VARIAS HORAS. La computadora tiene que quedar")
     print("encendida y sin suspenderse. Si se corta, vuelva a abrir 4_ENTRENAR.bat y continua.")
