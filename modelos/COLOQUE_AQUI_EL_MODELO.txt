@@ -1,0 +1,2 @@
+Coloque en esta carpeta el archivo del modelo entrenado (.onnx o .pth)
+que le envie el equipo de Vista Zenit. Deje un solo modelo en la carpeta.
