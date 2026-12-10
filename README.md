@@ -5,7 +5,7 @@ Este programa busca las plantas de girasol recién emergidas en un ortomosaico d
 si le indicás la superficie del lote, la densidad en plantas por hectárea.
 
 > **Versión de prueba (Fase 1).** Todavía no tiene ventanas ni botones propios: se usa con
-> tres archivos a los que se les hace doble clic. Para ver los resultados sobre el mapa se usa QGIS.
+> archivos a los que se les hace doble clic. Para ver los resultados sobre el mapa se usa QGIS.
 
 ---
 
@@ -17,7 +17,7 @@ si le indicás la superficie del lote, la densidad en plantas por hectárea.
 | Memoria | 16 GB de RAM (mínimo 8 GB) |
 | Placa de video | NVIDIA, recomendada (por ejemplo una GTX 1660 Ti). Sin ella también funciona, pero mucho más lento |
 | Espacio en disco | 10 GB libres para el programa, más el espacio de los ortomosaicos y los resultados |
-| Internet | Solo para la instalación (descarga unos 4 GB) |
+| Internet | Solo para la instalación (descarga unos 4 GB, incluido el modelo base) |
 | QGIS | Para ver los resultados en el mapa. Es gratuito: <https://qgis.org/download/> |
 
 ---
@@ -39,6 +39,7 @@ si le indicás la superficie del lote, la densidad en plantas por hectárea.
        1_INSTALAR.bat
        2_VERIFICAR.bat
        3_DETECTAR.bat
+       4_ENTRENAR.bat
        README.md
        modelos\
        scripts\
@@ -83,15 +84,18 @@ Si no sabés qué placa tenés: clic derecho en el botón Inicio → **Administr
 Hacé doble clic en **`2_VERIFICAR.bat`**. Crea un ortomosaico de prueba, lo procesa y, si
 está todo bien, muestra `TODO FUNCIONA CORRECTAMENTE`.
 
-### Paso 5 – Colocar el modelo
+### Paso 5 – Conseguir un modelo
 
-El "modelo" es el archivo con la inteligencia artificial ya entrenada (termina en `.onnx` o
-`.pth`). Te lo manda el equipo de Vista Zenit aparte, no viene en la descarga.
+El "modelo" es la inteligencia artificial ya entrenada para reconocer girasol (un archivo
+`.pth` o `.onnx` dentro de la carpeta `modelos\`). Hay dos formas de tenerlo:
 
-Copialo dentro de la carpeta `C:\VistaZenit\modelos\`. Dejá **un solo** modelo en esa carpeta.
+- **Te lo manda el equipo de Vista Zenit.** Copialo en `C:\VistaZenit\modelos\` y dejá **un
+  solo** modelo en esa carpeta.
+- **Lo entrenás vos** con `4_ENTRENAR.bat`, a partir de tus propios lotes. Está explicado más
+  abajo, en [Entrenar un modelo propio](#entrenar-un-modelo-propio).
 
-Si todavía no tenés modelo, el programa funciona igual con un detector básico que sirve para
-probar, pero no separa plantas que se tocan.
+Mientras no haya un modelo, el programa funciona igual con un detector básico. Sirve para
+probar, pero no separa las plantas que se tocan.
 
 ---
 
@@ -134,6 +138,62 @@ la capa → **Propiedades** → **Simbología** → **Categorizado** → columna
 
 ---
 
+## Entrenar un modelo propio
+
+El programa usa **RF-DETR Small**, un modelo de detección de licencia abierta (Apache 2.0).
+La instalación descarga su versión base, que reconoce objetos en general pero no girasol.
+Para enseñarle a reconocer girasol hay que entrenarlo con lotes donde las plantas ya estén
+marcadas.
+
+### Qué archivos tenés que preparar (en QGIS)
+
+Por cada lote necesitás **tres archivos**:
+
+| Archivo | Qué es | Cómo se hace |
+|---|---|---|
+| **Ortomosaico** `.tif` | El mismo GeoTIFF del vuelo | Se exporta del software de fotogrametría |
+| **Capa de puntos** `.shp` o `.gpkg` | Un punto sobre cada planta | Pueden ser los puntos de tu método actual (polígonos de vegetación cruzados con la grilla de siembra) o puntos marcados a mano |
+| **Polígono de la zona marcada** `.shp` o `.gpkg` | El contorno del sector donde **todas** las plantas tienen su punto | En QGIS: *Capa → Crear capa → Nueva capa GeoPackage*, tipo Polígono, y dibujar el contorno |
+
+Lo más importante es el polígono: adentro tiene que haber un punto en **cada** planta. Si
+dentro del polígono falta marcar plantas, el modelo aprende que esas plantas "no son plantas".
+Es mejor un polígono más chico y completo que uno grande con huecos. Afuera del polígono
+no hace falta marcar nada.
+
+Recomendaciones:
+
+- Usá zonas de **al menos 20 × 20 metros** por lote. Cuantos más lotes y situaciones distintas
+  (suelos, malezas, tamaños de planta, horarios de vuelo), mejor aprende.
+- Para un primer modelo útil, apuntá a unas **5.000 plantas marcadas** en total, sumando
+  varios lotes.
+- Las tres capas tienen que estar georreferenciadas. Si al guardar un Shapefile no se crea el
+  archivo `.prj`, el programa no lo puede ubicar.
+- Si los puntos de la grilla quedan un poco corridos de la planta, no pasa nada: el programa
+  los mueve solo al centro del verde más cercano (hasta 8 cm) y descarta los puntos que no
+  tienen ninguna planta cerca.
+
+### Cómo entrenar
+
+1. Hacé doble clic en **`4_ENTRENAR.bat`**.
+2. Te pide los tres archivos de un lote: **arrastrá cada uno a la ventana** y presioná Enter.
+3. Pregunta si querés agregar otro lote. Respondé `S` para cargar otro o `N` para seguir.
+4. Muestra cuántas plantas se cargaron y pregunta si querés empezar a entrenar. Respondé `S`.
+5. Esperá. **Puede tardar varias horas.** La computadora tiene que quedar encendida y
+   enchufada. Para que no se suspenda: *Configuración → Sistema → Inicio/apagado → Suspender:
+   Nunca*.
+6. Cuando termina, dice `ENTRENAMIENTO TERMINADO`. El modelo nuevo ya quedó en `modelos\` y
+   `3_DETECTAR.bat` lo usa automáticamente. El modelo anterior se guarda en
+   `modelos\anteriores\`.
+
+Los lotes que cargás se guardan. La próxima vez que abras `4_ENTRENAR.bat` podés sumar lotes
+nuevos y el modelo se entrena con todos. Si cargás de nuevo un lote que ya estaba, se
+reemplaza y no se duplica.
+
+**Si se corta el entrenamiento**, abrí otra vez `4_ENTRENAR.bat`. Va a preguntar si querés
+continuar el entrenamiento que quedó sin terminar.
+
+---
+
 ## Cuando llegue una versión nueva
 
 1. Descargá y extraé el ZIP igual que en el Paso 1.
@@ -151,7 +211,9 @@ la capa → **Propiedades** → **Simbología** → **Categorizado** → columna
 | Doble clic en un `.bat` y la ventana se cierra enseguida | Revisá que la carpeta esté en `C:\VistaZenit` y que hayas extraído el ZIP (no se puede ejecutar desde adentro del ZIP) |
 | "Windows protegió su PC" | **Más información** → **Ejecutar de todas formas** |
 | `Primero haga doble clic en 1_INSTALAR.bat` | La instalación no terminó: volvé al Paso 3 |
-| Mensaje con `CUDA out of memory` | Cerrá otros programas que usen la placa de video (juegos, editores de video) y volvé a intentar |
+| Mensaje con `CUDA out of memory` | Cerrá otros programas que usen la placa de video (juegos, editores de video) y volvé a intentar. Al entrenar, el programa reintenta solo con una configuración más liviana |
+| `Hay muy pocos datos para entrenar` | Agregá más lotes o dibujá polígonos más grandes (y con todas las plantas marcadas) |
+| `NO SE PUDO USAR ESTE LOTE` | Revisá que el `.tif`, los puntos y el polígono sean del mismo lote y que las capas tengan su `.prj` |
 | La detección va muy lenta | Revisá el mensaje final de `1_INSTALAR.bat`: si dice `NO DETECTADA`, actualizá el driver (Paso 2) y volvé a ejecutar `1_INSTALAR.bat` |
 | `El ortomosaico no tiene CRS` | El `.tif` no está georreferenciado: exportalo de nuevo desde el software de fotogrametría como GeoTIFF |
 | Cualquier otro error | Sacá una captura de la ventana negra (tecla **Windows + Shift + S**) y enviala al equipo de Vista Zenit |

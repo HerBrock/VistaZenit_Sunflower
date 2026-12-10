@@ -17,7 +17,7 @@ if defined PY goto python_ok
 if exist "%LOCALAPPDATA%\Programs\Python\Python312\python.exe" set "PY=%LOCALAPPDATA%\Programs\Python\Python312\python.exe"
 if defined PY goto python_ok
 
-echo [1/4] Python 3.12 no esta instalado. Instalandolo automaticamente...
+echo [1/5] Python 3.12 no esta instalado. Instalandolo automaticamente...
 winget install -e --id Python.Python.3.12 --scope user --accept-package-agreements --accept-source-agreements
 if exist "%LOCALAPPDATA%\Programs\Python\Python312\python.exe" set "PY=%LOCALAPPDATA%\Programs\Python\Python312\python.exe"
 if defined PY goto python_ok
@@ -28,11 +28,11 @@ echo y luego vuelva a hacer doble clic en 1_INSTALAR.bat
 goto fin_error
 
 :python_ok
-echo [1/4] Python encontrado: %PY%
+echo [1/5] Python encontrado: %PY%
 
 rem ---- 2. Entorno propio de la aplicacion (carpeta .venv) ----
 if exist ".venv\Scripts\python.exe" goto venv_ok
-echo [2/4] Creando el entorno de la aplicacion...
+echo [2/5] Creando el entorno de la aplicacion...
 "%PY%" -m venv .venv
 if errorlevel 1 goto error_general
 :venv_ok
@@ -43,13 +43,18 @@ rem ---- 3. PyTorch: version para placa NVIDIA si existe, si no para procesador 
 set "TORCH_URL=https://download.pytorch.org/whl/cpu"
 where nvidia-smi >nul 2>&1
 if not errorlevel 1 set "TORCH_URL=https://download.pytorch.org/whl/cu126"
-echo [3/4] Instalando el motor de inteligencia artificial (la parte mas larga)...
+echo [3/5] Instalando el motor de inteligencia artificial (la parte mas larga)...
 "%VPY%" -m pip install torch torchvision --index-url %TORCH_URL%
 if errorlevel 1 goto error_general
 
 rem ---- 4. Resto de los componentes ----
-echo [4/4] Instalando el resto de los componentes...
+echo [4/5] Instalando el resto de los componentes...
 "%VPY%" -m pip install -r requirements.txt
+if errorlevel 1 goto error_general
+
+echo.
+echo [5/5] Descargando los pesos base del modelo RF-DETR Small (unos 100 MB)...
+"%VPY%" -c "import sys;sys.path.insert(0,'.');import vz;from rfdetr import RFDETRSmall;RFDETRSmall();print('Pesos base listos en la carpeta pesos_base')"
 if errorlevel 1 goto error_general
 
 echo.

@@ -124,6 +124,19 @@ def preparar_dataset(
         escalado = EscaladoRGB(ds, bandas)
         tiles = generar_tiles(ds.width, ds.height, tile, solape, ds.transform, geom)
         stem = prefijo or Path(raster).stem
+        # Si este ortomosaico ya estaba en el dataset, se reemplazan sus datos (no se duplican)
+        for s, coco in cocos.items():
+            viejas = {im["id"] for im in coco["images"] if im["file_name"].startswith(f"{stem}_c")}
+            if viejas:
+                for im in coco["images"]:
+                    if im["id"] in viejas:
+                        (out / s / im["file_name"]).unlink(missing_ok=True)
+                coco["images"] = [im for im in coco["images"] if im["id"] not in viejas]
+                coco["annotations"] = [a for a in coco["annotations"] if a["image_id"] not in viejas]
+                log(f"'{stem}' ya estaba en el dataset ({s}): se reemplaza.")
+
+        prox_img = {s: max((x["id"] for x in c["images"]), default=0) + 1 for s, c in cocos.items()}
+        prox_ann = {s: max((x["id"] for x in c["annotations"]), default=0) + 1 for s, c in cocos.items()}
         for t in tiles:
             x0, y0 = ds.transform * (t.col_off, t.row_off)
             x1, y1 = ds.transform * (t.col_off + tile, t.row_off + tile)
@@ -145,7 +158,8 @@ def preparar_dataset(
             coco = cocos[split]
             nombre = f"{stem}_c{t.col_off}_r{t.row_off}.png"
             Image.fromarray(img).save(out / split / nombre)
-            img_id = len(coco["images"]) + 1
+            img_id = prox_img[split]
+            prox_img[split] += 1
             coco["images"].append({"id": img_id, "file_name": nombre, "width": tile, "height": tile})
             n = 0
             for px, py in pts:
@@ -154,15 +168,32 @@ def preparar_dataset(
                 if (bx1 - bx0) * (by1 - by0) < 0.4 * caja_px ** 2:
                     continue  # planta cortada por el borde del tile
                 coco["annotations"].append({
-                    "id": len(coco["annotations"]) + 1, "image_id": img_id, "category_id": 1,
+                    "id": prox_ann[split], "image_id": img_id, "category_id": 1,
                     "bbox": [round(bx0, 2), round(by0, 2), round(bx1 - bx0, 2), round(by1 - by0, 2)],
                     "area": round((bx1 - bx0) * (by1 - by0), 2), "iscrowd": 0,
                 })
+                prox_ann[split] += 1
                 n += 1
             stats["tiles"] += 1
             stats["plantas"] += n
             stats["max_por_tile"] = max(stats["max_por_tile"], n)
             stats["por_split"][split] += 1
+
+    # Con areas chicas el reparto por zonas puede dejar valid/test vacios: se mueven
+    # algunas imagenes de train para que el entrenamiento pueda validar.
+    for s in ("valid", "test"):
+        if not cocos[s]["images"] and len(cocos["train"]["images"]) >= 5:
+            n_mover = max(1, len(cocos["train"]["images"]) // 10)
+            for im in cocos["train"]["images"][-n_mover:]:
+                (out / "train" / im["file_name"]).replace(out / s / im["file_name"])
+                anns = [a for a in cocos["train"]["annotations"] if a["image_id"] == im["id"]]
+                cocos[s]["images"].append(im)
+                cocos[s]["annotations"].extend(anns)
+                stats["por_split"]["train"] -= 1
+                stats["por_split"][s] += 1
+            ids = {im["id"] for im in cocos["train"]["images"][-n_mover:]}
+            cocos["train"]["images"] = cocos["train"]["images"][:-n_mover]
+            cocos["train"]["annotations"] = [a for a in cocos["train"]["annotations"] if a["image_id"] not in ids]
 
     for s, coco in cocos.items():
         with open(out / s / "_annotations.coco.json", "w", encoding="utf-8") as f:
@@ -172,6 +203,6 @@ def preparar_dataset(
         log("ATENCION: hay tiles con mas de 250 plantas. RF-DETR devuelve como maximo 300 objetos "
             "por imagen; reduzca --tile (p.ej. 160) para no perder plantas.")
     for s in ("valid", "test"):
-        if stats["por_split"][s] == 0:
-            log(f"ATENCION: el split '{s}' quedo vacio. Use un area mas grande, --bloque menor u otra --semilla.")
+        if not cocos[s]["images"]:
+            log(f"ATENCION: el split '{s}' quedo vacio. Use un area mas grande.")
     return stats

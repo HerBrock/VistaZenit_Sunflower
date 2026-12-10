@@ -10,3 +10,5 @@ prueba_tmp/
 *.pth
 *.ckpt
 *.onnx
+pesos_base/
+modelos_entrenamiento/
