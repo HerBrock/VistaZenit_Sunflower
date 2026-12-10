@@ -80,6 +80,13 @@ python scripts\preparar_dataset.py --raster lote1.tif --puntos puntos_grilla.shp
 
 ## 4. Entrenar (en tu equipo, con la GTX 1660 Ti)
 
+Forma simple: `4_ENTRENAR.bat` (usa `scripts/asistente_entrenamiento.py`), que arma el dataset
+en `datos/entrenamiento/`, entrena en `modelos_entrenamiento/` y copia el mejor checkpoint a
+`modelos/`. Los pesos base de RF-DETR se guardan en `pesos_base/` (variable `RF_HOME`) y los
+descarga `1_INSTALAR.bat`.
+
+Forma manual:
+
 ```powershell
 python scripts\entrenar.py --datos datos\girasol --salida modelos\girasol_v1 --epocas 50
 ```

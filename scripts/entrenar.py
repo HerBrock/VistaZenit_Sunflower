@@ -9,6 +9,7 @@ Ejemplo:
 import argparse
 
 import _ruta  # noqa: F401
+import vz  # noqa: F401  (fija la carpeta de pesos base)
 
 
 def main():
@@ -16,17 +17,23 @@ def main():
     ap.add_argument("--datos", required=True, help="carpeta con train/ valid/ test/")
     ap.add_argument("--salida", required=True)
     ap.add_argument("--epocas", type=int, default=50)
+    ap.add_argument("--workers", type=int, default=2)
     ap.add_argument("--lote", type=int, default=2)
     ap.add_argument("--acum", type=int, default=8)
     ap.add_argument("--lr", type=float, default=1e-4)
     ap.add_argument("--resolucion", type=int, default=512, help="multiplo de 32; los tiles se reescalan a esto")
     ap.add_argument("--pesos", help="checkpoint previo para continuar (p.ej. el entrenado con UAVmulticrop)")
     ap.add_argument("--reanudar", help="checkpoint .ckpt/.pth para retomar un entrenamiento cortado")
-    ap.add_argument("--device", default="cuda")
+    ap.add_argument("--device", default="auto", help="auto | cuda | cpu")
     a = ap.parse_args()
 
+    import torch
     from rfdetr import RFDETRSmall
 
+    if a.device == "auto":
+        a.device = "cuda" if torch.cuda.is_available() else "cpu"
+        if a.device == "cpu":
+            print("AVISO: no se detecto placa NVIDIA; se entrena con el procesador (muy lento).")
     kw = {"pretrain_weights": a.pesos} if a.pesos else {}
     modelo = RFDETRSmall(**kw)
     extra = {"resume": a.reanudar} if a.reanudar else {}
@@ -39,7 +46,7 @@ def main():
         lr=a.lr,
         resolution=a.resolucion,
         device=a.device,
-        num_workers=2,
+        num_workers=a.workers,
         notes={"proyecto": "Vista Zenit", "cultivo": "girasol emergente"},
         **extra,
     )
