@@ -1,4 +1,4 @@
-# Instalar antes PyTorch con CUDA (ver LEEME.md):
+# Instalar antes PyTorch con CUDA (ver LEEME_TECNICO.md; 1_INSTALAR.bat lo hace solo):
 #   pip install torch torchvision --index-url https://download.pytorch.org/whl/cu126
 rfdetr[train,loggers,onnx]>=1.13,<2
 rasterio>=1.4

@@ -1,4 +1,7 @@
-# Vista Zenit – Fase 1 (prototipo sin interfaz)
+# Vista Zenit – Fase 1: guía técnica
+
+Para el uso por doble clic (instalar, verificar, detectar) ver [README.md](README.md).
+Esta guía es para entrenar modelos y usar la línea de comandos.
 
 Detección de plantas de girasol emergente en ortomosaicos GeoTIFF, un punto por planta.
 Modelo: **RF-DETR Small** (Roboflow, licencia Apache 2.0, uso comercial libre). No usa Ultralytics.

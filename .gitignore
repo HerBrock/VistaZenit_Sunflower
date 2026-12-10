@@ -5,7 +5,6 @@ __pycache__/
 *.tif
 *.tiff
 datos/
-modelos/
 resultados/
 prueba_tmp/
 *.pth
