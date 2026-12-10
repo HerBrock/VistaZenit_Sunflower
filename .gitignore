@@ -1,0 +1,13 @@
+__pycache__/
+*.pyc
+.venv/
+# datos y resultados pesados: no versionar
+*.tif
+*.tiff
+datos/
+modelos/
+resultados/
+prueba_tmp/
+*.pth
+*.ckpt
+*.onnx

@@ -1,0 +1,11 @@
+# Instalar antes PyTorch con CUDA (ver LEEME.md):
+#   pip install torch torchvision --index-url https://download.pytorch.org/whl/cu126
+rfdetr[train,loggers,onnx]>=1.13,<2
+rasterio>=1.4
+geopandas>=1.0
+pyogrio>=0.9
+shapely>=2.0
+pyproj>=3.6
+scipy>=1.11
+numpy>=1.26
+pillow>=11
