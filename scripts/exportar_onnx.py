@@ -6,6 +6,7 @@ Ejemplo:
 import argparse
 
 import _ruta  # noqa: F401
+import vz  # noqa: F401  (fija la carpeta de pesos base)
 
 
 def main():
